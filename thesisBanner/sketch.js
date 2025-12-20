@@ -5,11 +5,20 @@ const { Vec2D, Rect } = toxi.geom;
 // Physics control variables
 const INITIAL_GRAVITY = 0.09;    // Initial gentle gravity
 const CLICK_GRAVITY = 0.25;      // Stronger gravity after click
-const MIN_SPRING = 0.01;         // Minimum spring strength
-const MAX_SPRING = 0.2;          // Maximum spring strength
+const MIN_SPRING = 0.02;         // Minimum spring strength (slightly higher for stability)
+const MAX_SPRING = 0.15;         // Maximum spring strength (slightly lower for more flex)
 const SPRING_DISTANCE = 25;      // How far apart points can be to connect
-const PHYSICS_DRAG = 0.1;        // Air resistance essentially
+const PHYSICS_DRAG = 0.05;       // Lower drag for more fluid motion
 const PARTICLE_SIZE = 4;         // Size of dots
+
+// Mouse interaction parameters
+const MOUSE_RADIUS = 80;         // Radius of mouse influence
+const MOUSE_FORCE = 2.5;         // Base force multiplier for mouse repulsion
+const MOUSE_VELOCITY_MULT = 0.3; // How much mouse velocity affects force
+
+// Ambient motion parameters
+const AMBIENT_FORCE = 0.02;      // Subtle random force for constant motion
+const AMBIENT_CHANCE = 0.05;     // Chance per frame per particle to get nudged
 
 let sliders = [];
 let sliderLabels = [];
@@ -65,7 +74,7 @@ function toggleSliders() {
 }
 
 // Oscillation control
-const OSCILLATION_SPEED = 0.02;  // How fast the springs oscillate
+const OSCILLATION_SPEED = 0.035;  // Slightly faster oscillation for more liveliness
 
 // Text variables
 const FONT_SIZE = 120;
@@ -79,6 +88,8 @@ let textToShow = "DF THESIS";
 let gravityBehavior;
 let isStrongGravity = false;
 let time = 0;  // For oscillation
+let prevMouseX = 0;
+let prevMouseY = 0;
 
 function preload() {
   font = loadFont('assets/SpaceMono-Bold.ttf');
@@ -137,6 +148,11 @@ function setup() {
 function draw() {
   background(255);
   
+  // Calculate mouse velocity
+  let mouseVelX = mouseX - prevMouseX;
+  let mouseVelY = mouseY - prevMouseY;
+  let mouseSpeed = sqrt(mouseVelX * mouseVelX + mouseVelY * mouseVelY);
+  
   // Update spring strengths based on oscillation
   time += OSCILLATION_SPEED;
   
@@ -147,6 +163,39 @@ function draw() {
   for (let spring of springs) {
     spring.setStrength(springStrength);
   }
+  
+  // Apply mouse repulsion force to nearby particles
+  for (let particle of particles) {
+    let dx = particle.x - mouseX;
+    let dy = particle.y - mouseY;
+    let d = sqrt(dx * dx + dy * dy);
+    
+    // Mouse repulsion - particles push away from cursor
+    if (d < MOUSE_RADIUS && d > 0) {
+      // Force falls off with distance (stronger when closer)
+      let forceMagnitude = (1 - d / MOUSE_RADIUS) * MOUSE_FORCE;
+      
+      // Add velocity-based boost - faster mouse = stronger push
+      forceMagnitude += mouseSpeed * MOUSE_VELOCITY_MULT * (1 - d / MOUSE_RADIUS);
+      
+      // Normalize direction and apply force
+      let fx = (dx / d) * forceMagnitude;
+      let fy = (dy / d) * forceMagnitude;
+      
+      particle.addForce(new Vec2D(fx, fy));
+    }
+    
+    // Ambient random motion - keeps things lively
+    if (random() < AMBIENT_CHANCE) {
+      let ax = random(-AMBIENT_FORCE, AMBIENT_FORCE);
+      let ay = random(-AMBIENT_FORCE, AMBIENT_FORCE);
+      particle.addForce(new Vec2D(ax, ay));
+    }
+  }
+  
+  // Store previous mouse position for velocity calculation
+  prevMouseX = mouseX;
+  prevMouseY = mouseY;
   
   physics.update();
 
@@ -162,9 +211,25 @@ function draw() {
     particle.show();
   }
 
+  // When mouse is pressed, create stronger attraction to pull particles
   if (mouseIsPressed) {
+    for (let particle of particles) {
+      let dx = mouseX - particle.x;
+      let dy = mouseY - particle.y;
+      let d = sqrt(dx * dx + dy * dy);
+      
+      // Attract particles within a larger radius when clicking
+      if (d < MOUSE_RADIUS * 1.5 && d > 5) {
+        let attractForce = 0.8 * (1 - d / (MOUSE_RADIUS * 1.5));
+        let fx = (dx / d) * attractForce;
+        let fy = (dy / d) * attractForce;
+        particle.addForce(new Vec2D(fx, fy));
+      }
+    }
+    
+    // Also directly move the closest particle for precise control
     let closest = null;
-    let minDist = 50;
+    let minDist = 30;
     for (let particle of particles) {
       let d = dist(mouseX, mouseY, particle.x, particle.y);
       if (d < minDist) {
