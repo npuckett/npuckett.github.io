@@ -13,8 +13,8 @@ const PARTICLE_SIZE = 4;         // Size of dots
 
 // Mouse interaction parameters
 const MOUSE_RADIUS = 80;         // Radius of mouse influence
-const MOUSE_FORCE = 1.2;         // Base force multiplier for mouse repulsion
-const MOUSE_VELOCITY_MULT = 0.15; // How much mouse velocity affects force
+const MOUSE_FORCE = 0.6;         // Base force multiplier for mouse repulsion
+const MOUSE_VELOCITY_MULT = 0.08; // How much mouse velocity affects force
 
 // Ambient motion parameters
 const AMBIENT_FORCE = 0.02;      // Subtle random force for constant motion
@@ -76,6 +76,14 @@ function toggleSliders() {
 // Oscillation control
 const OSCILLATION_SPEED = 0.035;  // Slightly faster oscillation for more liveliness
 
+// Gravity float event parameters
+const NORMAL_GRAVITY = 0.09;      // Default downward gravity
+const FLOAT_GRAVITY_MIN = -0.04;  // Minimum upward float
+const FLOAT_GRAVITY_MAX = -0.08;  // Maximum upward float
+const FLOAT_DURATION_MIN = 40;    // Minimum frames for float (shorter)
+const FLOAT_DURATION_MAX = 90;    // Maximum frames for float
+const FLOAT_CHANCE = 0.003;       // Chance per frame to trigger float (less frequent)
+
 // Text variables
 const FONT_SIZE = 120;
 const TEXT_SAMPLE_FACTOR = 0.1;  // Density of points
@@ -88,6 +96,10 @@ let textToShow = "DF THESIS";
 let gravityBehavior;
 let isStrongGravity = false;
 let time = 0;  // For oscillation
+let isFloating = false;          // Whether currently in float mode
+let floatTimer = 0;               // Countdown for float duration
+let floatDuration = 0;            // Current float event duration
+let currentFloatGravity = 0;      // Current float gravity strength
 let prevMouseX = 0;
 let prevMouseY = 0;
 
@@ -163,6 +175,33 @@ function draw() {
   for (let spring of springs) {
     spring.setStrength(springStrength);
   }
+  
+  // Handle gravity float events
+  let targetGravity = NORMAL_GRAVITY;
+  
+  if (isFloating) {
+    // Currently floating - use float gravity and count down
+    floatTimer--;
+    // Ease out of float as timer runs down
+    let floatProgress = floatTimer / floatDuration;
+    targetGravity = lerp(NORMAL_GRAVITY, currentFloatGravity, floatProgress);
+    
+    if (floatTimer <= 0) {
+      isFloating = false;
+    }
+  } else {
+    // Not floating - chance to start a float event
+    if (random() < FLOAT_CHANCE) {
+      isFloating = true;
+      floatDuration = floor(random(FLOAT_DURATION_MIN, FLOAT_DURATION_MAX));
+      floatTimer = floatDuration;
+      currentFloatGravity = random(FLOAT_GRAVITY_MIN, FLOAT_GRAVITY_MAX);
+    }
+  }
+  
+  physics.removeBehavior(gravityBehavior);
+  gravityBehavior = new GravityBehavior(new Vec2D(0, targetGravity));
+  physics.addBehavior(gravityBehavior);
   
   // Apply mouse repulsion force to nearby particles
   for (let particle of particles) {
