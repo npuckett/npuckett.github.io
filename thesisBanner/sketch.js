@@ -13,8 +13,8 @@ const PARTICLE_SIZE = 4;         // Size of dots
 
 // Mouse interaction parameters
 const MOUSE_RADIUS = 80;         // Radius of mouse influence
-const MOUSE_FORCE = 2.5;         // Base force multiplier for mouse repulsion
-const MOUSE_VELOCITY_MULT = 0.3; // How much mouse velocity affects force
+const MOUSE_FORCE = 1.2;         // Base force multiplier for mouse repulsion
+const MOUSE_VELOCITY_MULT = 0.15; // How much mouse velocity affects force
 
 // Ambient motion parameters
 const AMBIENT_FORCE = 0.02;      // Subtle random force for constant motion
