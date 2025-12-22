@@ -108,7 +108,7 @@ function preload() {
 }
 
 function setup() {
-  createCanvas(800, 200);
+  createCanvas(797, 200);
 
   setupSliders();
   
