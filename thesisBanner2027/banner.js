@@ -54,7 +54,9 @@ const P = {
   reformDelay: 700,                // ms the frame must hold still before the word re-forms
   reformFrames: 240,               // length of the re-form glide (60 = 1 second)
   titleSize: 32,                   // px; meant to match a Canvas page heading
-  titleBottom: 6,                  // px between the lowest descender and the frame's bottom
+  titleBottom: 6,                  // px between the ground line and the frame's bottom
+  groundGap: 0,                    // px between the lowest descender and the ground line
+  groundWidth: 2,                  // px; the ground line under the title (0 = none)
   titleColor: "#2d3b45",           // Canvas body text colour
 };
 const DEFAULTS = structuredClone(P);
@@ -140,7 +142,7 @@ function sizeCanvas() {
 // an i, and can drop into the gaps between words.
 const TITLE = GLYPHS.title;
 const titlePath = new Path2D(TITLE.path);
-const T = { s: 1, base: 0, top: 0, layer: null, gy0: 0, gw: 0, gh: 0, dist: null, colTop: null };
+const T = { s: 1, ground: 0, base: 0, top: 0, layer: null, gy0: 0, gw: 0, gh: 0, dist: null, colTop: null };
 
 function layoutTitle(dpr = Math.min(window.devicePixelRatio || 1, 2)) {
   let size = P.titleSize;
@@ -148,7 +150,8 @@ function layoutTitle(dpr = Math.min(window.devicePixelRatio || 1, 2)) {
   if (inkW * size > W - 4) size = Math.max(8, (W - 4) / inkW);
   const s = size / TITLE.unitsPerEm;
   T.s = s;
-  T.base = H - P.titleBottom + TITLE.yMin * s;         // baseline (yMin is the descender, negative)
+  T.ground = H - P.titleBottom - P.groundWidth;        // top of the ground line
+  T.base = T.ground - P.groundGap + TITLE.yMin * s;    // baseline (yMin is the descender, negative)
   T.top = T.base - TITLE.yMax * s;                     // top of the tallest letter
 
   // visible layer
@@ -158,9 +161,13 @@ function layoutTitle(dpr = Math.min(window.devicePixelRatio || 1, 2)) {
   lc.setTransform(dpr * s, 0, 0, -dpr * s, 0, dpr * T.base);
   lc.fillStyle = P.titleColor;
   lc.fill(titlePath);
+  if (P.groundWidth > 0) {                             // the ground: full width, under the title
+    lc.setTransform(dpr, 0, 0, dpr, 0, 0);
+    lc.fillRect(0, T.ground, W, P.groundWidth);
+  }
 
   // collision mask at 1px, covering the title band plus room for a dot above it
-  const gy0 = Math.max(0, Math.floor(T.top - 16)), gy1 = Math.min(H, Math.ceil(T.base + 2));
+  const gy0 = Math.max(0, Math.floor(T.top - 16)), gy1 = Math.min(H, Math.ceil(T.ground));
   const gw = W, gh = Math.max(1, gy1 - gy0);
   const mc = document.createElement("canvas");
   mc.width = gw; mc.height = gh;
@@ -482,7 +489,7 @@ function moveWalls() {
 function walls() {
   const r = P.dotRadius * k, m = 10 * k;
   const x0 = Math.max(r, m * 0.6), x1 = wallW - x0, y0 = m;
-  const y1 = Math.min(wallH - m, T.base - (H - wallH)) - r;   // the floor is the line the title sits on
+  const y1 = Math.min(wallH - m, T.ground - (H - wallH)) - r;   // the floor is the ground line
   for (let i = 0; i < n; i++) {
     if (x[i] < x0) x[i] = x0; else if (x[i] > x1) x[i] = x1;
     if (y[i] < y0) y[i] = y0; else if (y[i] > y1) y[i] = y1;
@@ -592,7 +599,9 @@ const TUNE = [
   ["reformDelay", "Re-form wait (ms)", 0, 5000, 100],
   ["reformFrames", "Re-form length", 30, 900, 10],
   ["titleSize", "Title size", 16, 64, 1, "title"],
-  ["titleBottom", "Title bottom gap", 0, 40, 1, "title"],
+  ["titleBottom", "Ground bottom gap", 0, 40, 1, "title"],
+  ["groundGap", "Title to ground gap", 0, 20, 1, "title"],
+  ["groundWidth", "Ground line width", 0, 6, 0.5, "title"],
   ["spacing", "Dot spacing", 6, 20, 0.5, true],
   ["springDistance", "Spring reach", 8, 60, 1, true],
 ];
